@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Figure checks: measures every exercise animation and saves a picture sheet.
-   Run:  node tools/check-figures.js [--sheet out.png] [--style char|doodle|toon|stick] [ids,comma,separated]
+   Run:  node tools/check-figures.js [--sheet out.png] [--size 150] [--style char|doodle|toon|stick] [ids,comma,separated]
    Needs Playwright with Chromium (require('playwright')).
    Units are the figure's 100x100 box; standing height is about 85 units (1 unit is about 2 cm).
    Each check samples 120 moments per loop. Exit code 1 when there are findings that are not
@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-const SHEET = opt("--sheet", null), STYLE = opt("--style", "char");
+const SHEET = opt("--sheet", null), STYLE = opt("--style", "char"), BOX = +opt("--size", 150);
 const ONLY = args[0] ? args[0].split(",") : null;
 
 /* Deliberate exceptions, per exercise and check, each with a reason. */
@@ -20,6 +20,7 @@ const ALLOW = {
 };
 
 const GROUND = 96.5;        // floor line in the drawing
+const CHAIR_SEAT = 77;      // top of the chair seat in chair poses
 const SAMPLES = 120;
 
 (async () => {
@@ -37,7 +38,7 @@ const SAMPLES = 120;
   await page.goto("file://" + tmp);
   await page.waitForFunction(() => window.__fig);
 
-  const report = await page.evaluate(({ ONLY, GROUND, SAMPLES }) => {
+  const report = await page.evaluate(({ ONLY, GROUND, SAMPLES, CHAIR_SEAT }) => {
     const { Figure, EX, FRONT } = window.__fig;
     const out = [];
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -113,7 +114,9 @@ const SAMPLES = 120;
         // 5. balance when only the feet carry the weight
         const onFloor = k => q[k][1] > GROUND - 6;
         if (onFloor("lf") || onFloor("rf")) {
-          const others = ["lh", "rh", "lk", "rk"].some(onFloor) || q.p[1] > GROUND - 14;
+          // a chair carries the weight when she sits on it (seat top at y 77) or holds it (ex.grip)
+          const chair = ex.cat === "chair" && (ex.grip || (q.p[1] > CHAIR_SEAT - 11 && q.p[1] < CHAIR_SEAT));
+          const others = ["lh", "rh", "lk", "rk"].some(onFloor) || q.p[1] > GROUND - 14 || chair;
           if (!others) {
             const feet = ["lf", "rf"].filter(onFloor).map(k => q[k][0]);
             const lo = Math.min(...feet) - (front ? 3 : 2.5), hi = Math.max(...feet) + (front ? 3 : 8.5), x = com(q)[0];
@@ -126,7 +129,7 @@ const SAMPLES = 120;
       out.push({ id: ex.id, name: ex.name, find });
     }
     return out;
-  }, { ONLY, GROUND, SAMPLES });
+  }, { ONLY, GROUND, SAMPLES, CHAIR_SEAT });
 
   let open = 0, allowed = 0;
   for (const r of report) {
@@ -141,7 +144,7 @@ const SAMPLES = 120;
   console.log(`\n${report.length} exercises, ${open} findings, ${allowed} allowed`);
 
   if (SHEET) {
-    await page.evaluate(({ ONLY }) => {
+    await page.evaluate(({ ONLY, BOX }) => {
       const { Figure, EX } = window.__fig;
       document.body.innerHTML = ""; document.body.style.cssText = "background:#fff;margin:0;display:flex;flex-wrap:wrap;gap:4px;padding:6px";
       for (const ex of EX) {
@@ -149,12 +152,12 @@ const SAMPLES = 120;
         const n = ex.frames.length;
         for (let i = 0; i < n; i++) {
           if (i > 0 && JSON.stringify(ex.frames[i]) === JSON.stringify(ex.frames[i - 1])) continue;
-          const box = document.createElement("div"); box.style.cssText = "width:150px;height:170px;border:1px solid #ddd;font:10px sans-serif;text-align:center";
-          const fg = new Figure(ex, { animate: false }); fg.animate = false; fg.svg.style.cssText = "width:150px;height:150px"; fg.draw(i * ex.dur / n + 1e-6);
+          const box = document.createElement("div"); box.style.cssText = `width:${BOX}px;height:${BOX+20}px;border:1px solid #ddd;font:10px sans-serif;text-align:center`;
+          const fg = new Figure(ex, { animate: false }); fg.animate = false; fg.svg.style.cssText = `width:${BOX}px;height:${BOX}px`; fg.draw(i * ex.dur / n + 1e-6);
           box.appendChild(fg.svg); box.append(`${ex.id} #${i}`); document.body.appendChild(box);
         }
       }
-    }, { ONLY });
+    }, { ONLY, BOX });
     await page.screenshot({ path: SHEET, fullPage: true });
     console.log(`picture sheet: ${SHEET}`);
   }
