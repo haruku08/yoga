@@ -2294,7 +2294,7 @@ function renderMy(){
     el.appendChild(c);
   });
 }
-$("mw-save").onclick=()=>openRoutine({name:"",moves:playlist.slice(),cfg:{work:cfg.work,rest:cfg.rest,sets:1}},null);
+$("mw-save").onclick=()=>openRoutine({name:"",moves:[],cfg:{work:cfg.work,rest:cfg.rest,sets:1}},null);
 /* Routine editor */
 let rtD=null, rtT=null, rtSnap=null;
 const rtState=()=>rtD?JSON.stringify([$("rt-name").value.trim(),rtD.moves,rtD.work,rtD.rest,rtD.sets,rtD.setRest,$("rt-fav").checked]):null;
@@ -2742,7 +2742,7 @@ function syncStyle(){
 document.querySelectorAll(".segmented button[data-style]").forEach(b=>b.onclick=()=>{figStyle=b.dataset.style;store.set("figStyle",figStyle);syncStyle()});
 /* ---------- Updates ----------
    The app checks version.json next to index.html on GitHub. Bump both APP_VERSION and version.json on each release. */
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 let snackTimer=null, newVersion=null;
 function undoSnack(msg,run){ snack(msg,{label:"Undo",run:()=>{ run(); $("snack").hidden=true; }}); clearTimeout(snackTimer); snackTimer=setTimeout(()=>{$("snack").hidden=true},6000); }
 function snack(msg, action){
